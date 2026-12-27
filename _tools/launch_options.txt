@@ -1,0 +1,118 @@
+--fast:fp16_accumulation|speed|-||Faster fp16 math (matrix products accumulate in fp16). Clear speed-up on RTX 30/40/50 with Flux, Wan, Qwen... with almost no visible change.|Cálculo fp16 más rápido (los productos de matrices se acumulan en fp16). Acelera claramente en RTX 30/40/50 con Flux, Wan, Qwen... casi sin cambio visible.
+--fast:fp8_matrix_mult|speed|-||Computes fp8 models directly in fp8 on RTX 40/50. Faster, but it can lower image quality.|Calcula los modelos fp8 directamente en fp8 en RTX 40/50. Más rápido, pero puede bajar la calidad de imagen.
+--fast:cublas_ops|speed|-||Uses cuBLAS for some fp8 operations. Experimental: gain depends on the model.|Usa cuBLAS para algunas operaciones fp8. Experimental: la mejora depende del modelo.
+--fast:autotune|speed|-||cuDNN looks for the fastest convolution algorithm. Slow first run and it turns off cudaMallocAsync. Only useful if you always use the same resolution.|cuDNN busca el algoritmo de convolución más rápido. La primera ejecución es lenta y desactiva cudaMallocAsync. Solo útil si siempre usas la misma resolución.
+--fast:diffusion_graphs|speed|-||Uses CUDA graphs in the diffusion model to reduce CPU work at every step. Experimental; needs cudaMallocAsync (automatic on RTX).|Usa CUDA graphs en el modelo de difusión para reducir el trabajo de la CPU en cada paso. Experimental; necesita cudaMallocAsync (automático en RTX).
+--async-offload|speed|int|2|CUDA streams: moves model weights between RAM and VRAM in parallel while the GPU computes. NVIDIA and AMD already use 2 by default; more streams use more VRAM and rarely help.|Streams CUDA: mueve los pesos del modelo entre RAM y VRAM en paralelo mientras la GPU calcula. NVIDIA y AMD ya usan 2 por defecto; más streams gastan más VRAM y rara vez ayudan.
+--disable-async-offload|speed|-||Turns off the CUDA streams. Try it if you get CUDA errors or black images when the model does not fit in VRAM.|Desactiva los streams CUDA. Pruébalo si tienes errores CUDA o imágenes negras cuando el modelo no cabe en la VRAM.
+--cuda-malloc|speed|-||Uses the cudaMallocAsync memory allocator. Already automatic on compatible cards: only to force it.|Usa el gestor de memoria cudaMallocAsync. Ya es automático en tarjetas compatibles: solo para forzarlo.
+--disable-cuda-malloc|speed|-||Turns off cudaMallocAsync. Try it if ComfyUI shows "CUDA error" at startup on old cards.|Desactiva cudaMallocAsync. Pruébalo si ComfyUI muestra "CUDA error" al arrancar en tarjetas antiguas.
+--force-non-blocking|speed|-||Forces non-blocking memory transfers. It may help on some non-NVIDIA cards, but can break some workflows.|Fuerza transferencias de memoria sin espera. Puede ayudar en algunas tarjetas que no son NVIDIA, pero puede romper workflows.
+--force-channels-last|speed|-||Uses the channels-last memory format. May speed up SD1.5/SDXL a little on some cards.|Usa el formato de memoria channels-last. Puede acelerar un poco SD1.5/SDXL en algunas tarjetas.
+--enable-triton-backend|speed|-||comfy-kitchen uses Triton for quantized models. Triton already comes with PyTorch on Linux. Mainly for cards without CUDA 13.|comfy-kitchen usa Triton para los modelos cuantizados. En Linux Triton ya viene con PyTorch. Sobre todo para tarjetas sin CUDA 13.
+--disable-triton-backend|speed|-||Forces the Triton backend of comfy-kitchen off.|Fuerza la desactivación de Triton en comfy-kitchen.
+--disable-cuda-graphs|speed|-||Turns off CUDA graphs. Only if you get errors with them.|Desactiva los CUDA graphs. Solo si te dan errores.
+--disable-comfy-compiler|speed|-||Turns off the ComfyUI model compiler (and CUDA graphs). Only to solve errors.|Desactiva el compilador de modelos de ComfyUI (y los CUDA graphs). Solo para resolver errores.
+--deterministic|speed|-||Uses slower algorithms that always give the same result when possible. Lowers speed.|Usa algoritmos más lentos que dan siempre el mismo resultado cuando es posible. Baja la velocidad.
+--supports-fp8-compute|speed|-||Tells ComfyUI that the card can compute in fp8 even if it was not detected.|Indica a ComfyUI que la tarjeta puede calcular en fp8 aunque no lo haya detectado.
+--lowvram|memory|-||For cards with little VRAM. Text encoders run on the CPU. IMPORTANT: it does nothing while Dynamic VRAM is active (default on NVIDIA), because that already manages low VRAM.|Para tarjetas con poca VRAM. Los codificadores de texto van en la CPU. IMPORTANTE: no hace nada si la VRAM dinámica está activa (por defecto en NVIDIA), porque ya gestiona la poca VRAM.
+--novram|memory|-||When lowvram is not enough: keeps almost everything in RAM. Very slow, and it turns off Dynamic VRAM.|Cuando lowvram no basta: deja casi todo en la RAM. Muy lento, y desactiva la VRAM dinámica.
+--highvram|memory|-||Keeps the models in VRAM after using them. Only for cards with VRAM to spare; it turns off Dynamic VRAM.|Mantiene los modelos en la VRAM después de usarlos. Solo para tarjetas con VRAM de sobra; desactiva la VRAM dinámica.
+--gpu-only|memory|-||Everything stays on the GPU, text encoders included. Only for 48 GB or more; it turns off Dynamic VRAM.|Todo se queda en la GPU, incluidos los codificadores de texto. Solo para 48 GB o más; desactiva la VRAM dinámica.
+--cpu|memory|-||Uses only the CPU. Very slow: only without a compatible GPU.|Usa solo la CPU. Muy lento: solo si no hay GPU compatible.
+--reserve-vram|memory|num|1.0|GB of VRAM kept free for the desktop and other programs (browser, OBS...). By default ComfyUI reserves about 0.6-0.7 GB. Raise it if the PC stutters or you get out of memory errors.|GB de VRAM que se dejan libres para el escritorio y otros programas (navegador, OBS...). Por defecto ComfyUI reserva unos 0,6-0,7 GB. Súbelo si el PC va a tirones o tienes errores de memoria.
+--vram-headroom|memory|num|0.5|Extra GB that Dynamic VRAM always tries to keep free, also counting the VRAM used by other programs.|GB extra que la VRAM dinámica intenta mantener siempre libres, contando también la VRAM que usan otros programas.
+--fast-disk|memory|-||Reads the models directly from disk instead of filling the RAM. ComfyUI already does it by itself on the disks it detects as fast; this forces it on all of them. Only with fast NVMe SSDs.|Lee los modelos directamente del disco en vez de llenar la RAM. ComfyUI ya lo hace solo en los discos que detecta como rápidos; esto lo fuerza en todos. Solo con SSD NVMe rápidos.
+--disable-fast-disk|memory|-||Never uses the disk as an extension of the RAM. For slow disks or to reduce disk reads.|No usa nunca el disco como ampliación de la RAM. Para discos lentos o para reducir lecturas.
+--disable-dynamic-vram|memory|-||Goes back to the old model loading based on estimates. Only if Dynamic VRAM gives you problems.|Vuelve a la carga de modelos antigua basada en estimaciones. Solo si la VRAM dinámica te da problemas.
+--enable-dynamic-vram|memory|-||Forces Dynamic VRAM on systems where it is not on by default.|Fuerza la VRAM dinámica en equipos donde no viene activada.
+--disable-smart-memory|memory|-||Moves models to RAM as soon as they are used, instead of keeping them in VRAM. Uses less VRAM, slower.|Pasa los modelos a la RAM en cuanto se usan, en vez de mantenerlos en la VRAM. Gasta menos VRAM, más lento.
+--disable-pinned-memory|memory|-||Does not use pinned RAM. Frees RAM in PCs with little memory, but loading into the GPU is slower.|No usa RAM fijada (pinned). Libera RAM en equipos con poca memoria, pero la carga a la GPU es más lenta.
+--disable-nvml-pressure|memory|-||Dynamic VRAM asks CUDA instead of NVML for the free memory. Only to solve problems.|La VRAM dinámica consulta la memoria libre a CUDA en vez de a NVML. Solo para resolver problemas.
+--mmap-torch-files|memory|-||Uses mmap to load .ckpt/.pt files: less RAM when loading.|Usa mmap al cargar archivos .ckpt/.pt: menos RAM durante la carga.
+--disable-mmap|memory|-||Does not use mmap for safetensors. Can help with models on network drives; uses more RAM.|No usa mmap con los safetensors. Puede ayudar con modelos en unidades de red; gasta más RAM.
+--cache-none|cache|-||Keeps no results between nodes. Uses the least RAM/VRAM, but every run executes the whole workflow again. Useful with 16 GB of RAM or less.|No guarda resultados entre nodos. Es lo que menos RAM/VRAM gasta, pero cada ejecución repite todo el workflow. Útil con 16 GB de RAM o menos.
+--cache-ram|cache|raw||Default mode: frees the cache when RAM runs low. Optional: GB to keep free (for example 8), or two values: active and inactive (8 64).|Modo por defecto: libera la caché cuando falta RAM. Opcional: GB que se dejan libres (por ejemplo 8), o dos valores: activa e inactiva (8 64).
+--cache-lru|cache|int|10|Keeps the results of the last N nodes. Good when you jump between several workflows; may use more RAM/VRAM.|Guarda los resultados de los últimos N nodos. Bueno si alternas entre varios workflows; puede gastar más RAM/VRAM.
+--cache-classic|cache|-||Old cache: keeps everything from the last workflow without watching the free RAM.|Caché antigua: guarda todo lo del último workflow sin vigilar la RAM libre.
+--high-ram|cache|-||For PCs with a lot of RAM: classic cache and no limit when keeping models in RAM. With little RAM it fills the swap.|Para equipos con muchísima RAM: caché clásica y sin límite al guardar modelos en RAM. Con poca RAM llena la swap.
+--force-output-rerun|cache|-||Runs the output nodes (save image/video) again even if nothing changed.|Vuelve a ejecutar los nodos de salida (guardar imagen/vídeo) aunque nada haya cambiado.
+--use-sage-attention|attention|-||SageAttention: the fastest attention for video and image on RTX. Needs 2_install_sageattention.sh.|SageAttention: la atención más rápida para vídeo e imagen en RTX. Necesita 2_install_sageattention.sh.
+--use-pytorch-cross-attention|attention|-||PyTorch attention (SDPA). It is the normal choice, stable and fast.|Atención de PyTorch (SDPA). Es la opción normal, estable y rápida.
+--use-flash-attention|attention|-||FlashAttention. You have to install the flash-attn package yourself; if it is missing ComfyUI does not start.|FlashAttention. Tienes que instalar tú el paquete flash-attn; si falta, ComfyUI no arranca.
+--use-ck-attention|attention|-||Comfy Kitchen attention. New and experimental.|Atención de Comfy Kitchen. Nueva y experimental.
+--use-split-cross-attention|attention|-||Splits attention into parts: less VRAM, slower. For old cards.|Divide la atención en partes: menos VRAM, más lento. Para tarjetas antiguas.
+--use-quad-cross-attention|attention|-||Sub-quadratic attention: less VRAM, slower. For old cards.|Atención sub-cuadrática: menos VRAM, más lento. Para tarjetas antiguas.
+--disable-xformers|attention|-||Ignores xformers even if it is installed.|Ignora xformers aunque esté instalado.
+--force-upcast-attention|attention|-||Computes attention with more precision. Try it if you get black images.|Calcula la atención con más precisión. Pruébalo si salen imágenes negras.
+--dont-upcast-attention|attention|-||Never raises the precision of attention. Only for tests.|No sube nunca la precisión de la atención. Solo para pruebas.
+--force-fp32|precision|-||Everything in fp32: maximum precision, double memory and slower. For cards with fp16 problems.|Todo en fp32: máxima precisión, doble de memoria y más lento. Para tarjetas con problemas en fp16.
+--force-fp16|precision|-||Forces everything to fp16.|Fuerza todo a fp16.
+--fp32-unet|precision|-||Diffusion model in fp32.|Modelo de difusión en fp32.
+--fp64-unet|precision|-||Diffusion model in fp64 (extremely slow).|Modelo de difusión en fp64 (lentísimo).
+--bf16-unet|precision|-||Diffusion model in bf16.|Modelo de difusión en bf16.
+--fp16-unet|precision|-||Diffusion model in fp16.|Modelo de difusión en fp16.
+--fp8_e4m3fn-unet|precision|-||Stores the diffusion model in fp8 (e4m3fn): half the memory, some quality loss.|Guarda el modelo de difusión en fp8 (e4m3fn): la mitad de memoria, algo menos de calidad.
+--fp8_e5m2-unet|precision|-||Stores the diffusion model in fp8 (e5m2).|Guarda el modelo de difusión en fp8 (e5m2).
+--fp8_e8m0fnu-unet|precision|-||Stores the diffusion model in fp8 (e8m0fnu). Only for tests.|Guarda el modelo de difusión en fp8 (e8m0fnu). Solo para pruebas.
+--fp16-vae|precision|-||VAE in fp16: less VRAM, but may give black images.|VAE en fp16: menos VRAM, pero puede dar imágenes negras.
+--fp32-vae|precision|-||VAE in fp32: avoids black images, uses more VRAM.|VAE en fp32: evita imágenes negras, gasta más VRAM.
+--bf16-vae|precision|-||VAE in bf16.|VAE en bf16.
+--cpu-vae|precision|-||Runs the VAE on the CPU. Saves VRAM in the last step, but very slow.|Ejecuta el VAE en la CPU. Ahorra VRAM en el último paso, pero es muy lento.
+--fp8_e4m3fn-text-enc|precision|-||Text encoder in fp8 (e4m3fn): less memory.|Codificador de texto en fp8 (e4m3fn): menos memoria.
+--fp8_e5m2-text-enc|precision|-||Text encoder in fp8 (e5m2): less memory.|Codificador de texto en fp8 (e5m2): menos memoria.
+--fp16-text-enc|precision|-||Text encoder in fp16.|Codificador de texto en fp16.
+--fp32-text-enc|precision|-||Text encoder in fp32: more precision, more memory.|Codificador de texto en fp32: más precisión, más memoria.
+--bf16-text-enc|precision|-||Text encoder in bf16.|Codificador de texto en bf16.
+--fp16-intermediates|precision|-||Experimental: data passed between nodes in fp16. Saves RAM in long videos.|Experimental: los datos entre nodos van en fp16. Ahorra RAM en vídeos largos.
+--windows-standalone-build|interface|-||Mode of the Windows portable version. Not needed on Linux.|Modo de la versión portable de Windows. No hace falta en Linux.
+--enable-manager-legacy-ui|interface|-||ComfyUI-Manager with the CLASSIC interface. Recommended.|ComfyUI-Manager con la interfaz CLÁSICA. Recomendado.
+--enable-manager|interface|-||ComfyUI-Manager with the new interface (not needed with the classic one).|ComfyUI-Manager con la interfaz nueva (no hace falta con la clásica).
+--disable-manager-ui|interface|-||Hides the Manager interface; its background tasks keep working.|Oculta la interfaz del Manager; sus tareas en segundo plano siguen funcionando.
+--enable-agent|interface|-||Turns on the ComfyUI agent feature.|Activa la función de agente de ComfyUI.
+--preview-method|interface|choice|auto|Preview while generating: auto, latent2rgb (fast) or taesd (better quality, needs the vae_approx models).|Vista previa mientras genera: auto, latent2rgb (rápida) o taesd (mejor calidad, necesita los modelos vae_approx).
+--preview-size|interface|int|512|Maximum size of the preview in pixels.|Tamaño máximo de la vista previa en píxeles.
+--auto-launch|interface|-||Opens the browser when ComfyUI starts. Ignored on servers without a desktop.|Abre el navegador cuando arranca ComfyUI. Se ignora en servidores sin escritorio.
+--disable-auto-launch|interface|-||Does not open the browser on start.|No abre el navegador al arrancar.
+--disable-metadata|interface|-||Does not save the workflow or the prompt inside the images.|No guarda el workflow ni el prompt dentro de las imágenes.
+--multi-user|interface|-||Separate settings and workflows for each user.|Ajustes y workflows separados para cada usuario.
+--disable-all-custom-nodes|interface|-||Starts without custom nodes. Useful to find which one is failing (it also removes the Manager buttons of the top bar).|Arranca sin nodos personalizados. Útil para saber cuál falla (también quita los botones del Manager de la barra superior).
+--whitelist-custom-nodes|interface|raw||Folders of the custom nodes to load even with the option above (separated by spaces).|Carpetas de los nodos que se cargan aunque uses la opción anterior (separadas por espacios).
+--disabled-nodes-config|interface|file||YAML file with the list of nodes to disable.|Archivo YAML con la lista de nodos a desactivar.
+--disable-partner-nodes|interface|-||Removes the paid API nodes.|Quita los nodos de API de pago.
+--offline|interface|-||The interface does not connect to the internet; also removes the paid API nodes.|La interfaz no se conecta a internet; también quita los nodos de API de pago.
+--disable-api-nodes|interface|-||Old name of --offline.|Nombre antiguo de --offline.
+--disable-product-tips|interface|-||Hides the product tips in the console.|Oculta los avisos de productos en la consola.
+--listen|network|raw|0.0.0.0|Allows access from other devices (phone, another PC). 0.0.0.0 = your whole network. Anyone on that network can use your ComfyUI.|Permite entrar desde otros dispositivos (móvil, otro PC). 0.0.0.0 = toda tu red. Cualquiera en esa red podrá usar tu ComfyUI.
+--port|network|int|8188|Port of the web page. Change it to run two ComfyUI at the same time.|Puerto de la página web. Cámbialo para tener dos ComfyUI a la vez.
+--cuda-device|network|raw|0|Number of the NVIDIA GPU to use if you have several (0, 1, or 0,1).|Número de la GPU NVIDIA a usar si tienes varias (0, 1, o 0,1).
+--default-device|network|int|0|Main GPU; the others stay visible.|GPU principal; las demás siguen visibles.
+--oneapi-device-selector|network|raw||Intel GPU to use (oneAPI selector).|GPU Intel a usar (selector oneAPI).
+--max-upload-size|network|num|100|Maximum size of uploaded files in MB. Raise it for long videos.|Tamaño máximo de los archivos subidos, en MB. Súbelo para vídeos largos.
+--enable-cors-header|network|raw||Allows other web pages to use this ComfyUI (CORS). Empty = any page.|Permite que otras páginas web usen este ComfyUI (CORS). Vacío = cualquiera.
+--tls-keyfile|network|file||TLS key to use https (needs the certificate too).|Clave TLS para usar https (necesita también el certificado).
+--tls-certfile|network|file||TLS certificate to use https (needs the key too).|Certificado TLS para usar https (necesita también la clave).
+--enable-compress-response-body|network|-||Compresses the answers of the server. Useful through a slow connection.|Comprime las respuestas del servidor. Útil con conexiones lentas.
+--output-directory|folders|dir||Folder where images and videos are saved.|Carpeta donde se guardan imágenes y vídeos.
+--input-directory|folders|dir||Folder of the input images.|Carpeta de las imágenes de entrada.
+--temp-directory|folders|dir||Folder for temporary files.|Carpeta de archivos temporales.
+--previews-directory|folders|dir||Folder for the generated previews.|Carpeta para las vistas previas generadas.
+--user-directory|folders|dir||User folder (settings and workflows). It must exist.|Carpeta de usuario (ajustes y workflows). Debe existir.
+--models-directory|folders|dir||Replaces the ComfyUI models folder. To add folders use 3_edit_model_paths.sh instead.|Sustituye la carpeta models de ComfyUI. Para añadir carpetas usa mejor 3_edit_model_paths.sh.
+--base-directory|folders|dir||Base folder for models, custom_nodes, input, output, temp and user.|Carpeta base de models, custom_nodes, input, output, temp y user.
+--extra-model-paths-config|folders|file||Additional extra_model_paths.yaml file.|Archivo extra_model_paths.yaml adicional.
+--database-url|folders|raw||Address of the ComfyUI database.|Dirección de la base de datos de ComfyUI.
+--max-concurrent-workflows|other|int|1|How many workflows can run at the same time. 1 = one after another (normal). More needs a lot more VRAM and RAM.|Cuántos workflows pueden ejecutarse a la vez. 1 = uno detrás de otro (normal). Más necesita mucha más VRAM y RAM.
+--default-hashing-function|other|choice|sha256|Function used to compare duplicated files.|Función usada para comparar archivos duplicados.
+--enable-assets|other|-||Turns on the assets system (library of files).|Activa el sistema de assets (biblioteca de archivos).
+--disable-assets|other|-||Turns off the assets system. Can shorten the startup with many files.|Desactiva el sistema de assets. Puede acortar el arranque si tienes muchos archivos.
+--enable-asset-hashing|other|-||Computes the hash of all the assets. Slow with large model folders.|Calcula el hash de todos los assets. Lento con carpetas de modelos grandes.
+--verbose|other|raw|INFO|Level of detail in the console: DEBUG, DETAIL, INFO, WARNING, ERROR or CRITICAL.|Nivel de detalle en la consola: DEBUG, DETAIL, INFO, WARNING, ERROR o CRITICAL.
+--log-stdout|other|-||Sends the messages to the standard output.|Envía los mensajes a la salida estándar.
+--dont-print-server|other|-||Does not show the server messages.|No muestra los mensajes del servidor.
+--front-end-version|other|raw||Version of the web interface, for example Comfy-Org/ComfyUI_frontend@latest.|Versión de la interfaz web, por ejemplo Comfy-Org/ComfyUI_frontend@latest.
+--front-end-root|other|dir||Folder with your own web interface.|Carpeta con una interfaz web propia.
+--comfy-api-base|other|raw||Address of the ComfyUI API.|Dirección de la API de ComfyUI.
+--feature-flag|other|raw||Turns on a server feature: KEY or KEY=VALUE.|Activa una función del servidor: CLAVE o CLAVE=VALOR.
+--debug-hang|other|-||Shows where ComfyUI is stuck when you press Ctrl-C.|Muestra dónde está bloqueado ComfyUI al pulsar Ctrl-C.
+--assert-graph-breaks|other|-||For developers: stops on compiler graph breaks.|Para desarrolladores: se detiene si el compilador corta el grafo.

@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ComfyUI - AcademiaSD</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f5f7,#17191d);--card:light-dark(#fff,#21242a);--line:light-dark(#d9dce1,#363a42);--text:light-dark(#1d2025,#e6e8eb);--dim:light-dark(#5b616b,#a0a6b0);--accent:light-dark(#1769c2,#64a9f5);--ok:light-dark(#22743a,#6cc784);--bad:light-dark(#b3261e,#f28b82);--warn:light-dark(#8a5300,#f0b45b)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,sans-serif;padding-bottom:150px}
+main,header,.bar>div{max-width:1100px;margin:auto;padding:0 20px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding-top:18px;padding-bottom:6px}
+h1{font-size:20px;margin:0;flex:1}
+button,input,select{font:inherit;color:inherit}
+button{background:var(--card);border:1px solid var(--line);border-radius:7px;padding:7px 13px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+button[aria-pressed=true],button[aria-selected=true]{border-color:var(--accent);color:var(--accent);font-weight:600}
+button.main{background:light-dark(#1769c2,#2b78cf);border-color:transparent;color:#fff;font-weight:600}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+.dim{color:var(--dim)} .ok{color:var(--ok)} .bad{color:var(--bad)} .warn{color:var(--warn)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;margin:12px 0;overflow:hidden}
+.opt{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:4px 12px;padding:11px 16px;border-top:1px solid var(--line);align-items:start}
+.opt:first-child{border-top:0}
+.opt input[type=checkbox]{width:18px;height:18px;margin:3px 0 0}
+.opt label{font-family:ui-monospace,monospace;font-weight:600;overflow-wrap:anywhere}
+.opt p{margin:2px 0 0;color:var(--dim);font-size:14px}
+input[type=text],select{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 9px;min-width:0}
+.value{display:flex;gap:6px}
+.notes{padding:10px 16px;margin:0;list-style:none;font-size:14px}
+.bar{position:fixed;inset:auto 0 0;background:var(--card);border-top:1px solid var(--line);padding:10px 0}
+pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.4 ui-monospace,monospace;max-height:70px;overflow:auto}
+.head{display:grid;grid-template-columns:120px minmax(0,1fr) auto;gap:8px;padding:14px 16px;align-items:center}
+table{width:100%;border-collapse:collapse}
+td,th{border-top:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:middle}
+th{font-size:13px;color:var(--dim)}
+td input{width:100%}
+.scroll{overflow-x:auto}
+dialog{background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:12px;width:min(640px,94vw);padding:18px}
+dialog::backdrop{background:#0008}
+.list{height:46vh;overflow:auto;border:1px solid var(--line);border-radius:8px;margin:10px 0}
+.list button{display:block;width:100%;text-align:left;border:0;border-radius:0;background:none}
+@media(max-width:640px){.opt{grid-template-columns:22px minmax(0,1fr)}.value{grid-column:2}.head{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><h1 id="title"></h1><span class="dim">AcademiaSD</span>
+<div class="row" role="group" aria-label="Language / Idioma"><button data-lang="en">English</button><button data-lang="es">Español</button></div></header>
+<main id="main"></main>
+<div class="bar"><div id="bar"></div></div>
+<dialog id="dialog"></dialog>
+<script>
+"use strict";
+let [page, lang, ...rest] = location.hash.slice(1).split("-");
+const token = rest.join("-");
+const $ = s => document.querySelector(s);
+const T = (en, es) => lang === "es" ? es : en;
+let D = null, dirty = false, status = ["", ""], tab = "main", current = 0, notes = null, seq = 0, checks = [];
+
+function el(tag, props = {}, ...children) {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(props)) {
+        if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+        else if (k in e && k !== "list") e[k] = v; else e.setAttribute(k, v);
+    }
+    e.append(...children.filter(c => c != null));
+    return e;
+}
+async function api(action, data = {}) {
+    let answer;
+    try {
+        const r = await fetch("/api", {method: "POST", headers: {"X-Token": token, "Content-Type": "application/json"}, body: JSON.stringify({action, ...data})});
+        answer = await r.json();
+    } catch { answer = {failed: true, error: T("The editor was closed. Run the script again.", "El editor se ha cerrado. Ejecuta el script otra vez.")}; }
+    if (answer.failed || answer.error === "403") { setStatus(answer.error, "bad"); throw new Error(answer.error); }
+    return answer;
+}
+function setStatus(text, kind = "") { status = [text, kind]; const s = $("#status"); if (s) { s.textContent = text; s.className = kind; } }
+function change() { dirty = true; setStatus(T("Unsaved changes", "Cambios sin guardar"), "warn"); refresh(); }
+const fill = (e, ...children) => e.replaceChildren(...children.filter(c => c != null));
+const btn = (text, onclick, props = {}) => el("button", {textContent: text, onclick, type: "button", ...props});
+
+// ---------------------------------------------------------------- folder dialog
+function pick(start, done, files = false) {
+    const box = $("#dialog"), list = el("div", {className: "list"}), where = el("input", {type: "text", style: "width:100%", onchange: () => go(where.value)});
+    let path = "";
+    async function go(p) {
+        const r = await api("browse", {path: p}); path = r.path; where.value = path; list.replaceChildren(
+            btn("..", () => go(r.parent)), ...r.folders.map(n => btn("📁 " + n, () => go(path + "/" + n))),
+            ...(files ? r.files.map(n => btn(n, () => { box.close(); done(path.replace(/\/$/, "") + "/" + n); })) : []));
+        list.scrollTop = 0;
+    }
+    box.replaceChildren(el("strong", {textContent: files ? T("Choose a file", "Elige un archivo") : T("Choose a folder", "Elige una carpeta")}), where, list,
+        el("div", {className: "row"}, files ? null : btn(T("Use this folder", "Usar esta carpeta"), () => { box.close(); done(path); }, {className: "main"}), btn(T("Cancel", "Cancelar"), () => box.close())));
+    box.showModal(); go(start);
+}
+
+// ---------------------------------------------------------------- launch options
+const TABS = [["main", "Main", "Principales"], ["speed", "Speed", "Velocidad"], ["memory", "VRAM / RAM", "VRAM / RAM"], ["cache", "Cache", "Caché"], ["attention", "Attention", "Atención"],
+    ["precision", "Precision", "Precisión"], ["interface", "Interface / Nodes", "Interfaz / Nodos"], ["network", "Network / GPU", "Red / GPU"], ["folders", "Folders", "Carpetas"], ["other", "Other", "Otros"]];
+
+function toggle(id, on) {
+    const s = D.state.on;
+    if (on) { for (const g of D.groups) if (g.includes(id)) for (const x of g) if (x !== id) delete s[x]; s[id] = D.values[id] ?? D.options.find(o => o.id === id).default; }
+    else { D.values[id] = s[id]; delete s[id]; }
+    notes = null; draw(); change();
+}
+function optionRow(o) {
+    const on = o.id in D.state.on, id = "o" + o.id.replace(/\W/g, "_");
+    let value = null;
+    if (o.kind !== "-") {
+        const set = v => { D.values[o.id] = v; if (!(o.id in D.state.on)) { toggle(o.id, true); } else { D.state.on[o.id] = v; change(); } };
+        const v = on ? D.state.on[o.id] : D.values[o.id] ?? o.default, label = o.id + ": " + T("value", "valor");
+        value = o.kind === "choice" ? el("select", {onchange: e => set(e.target.value), "aria-label": label}, ...o.choices.map(c => el("option", {value: c, textContent: c, selected: c === v})))
+            : el("input", {type: "text", value: v, onchange: e => set(e.target.value.trim()), "aria-label": label, size: ["dir", "file"].includes(o.kind) ? 32 : o.kind === "raw" ? 18 : 7});
+        value = el("div", {className: "value"}, value, ["dir", "file"].includes(o.kind) ? btn("...", () => pick(v, set, o.kind === "file"), {"aria-label": label}) : null);
+    }
+    return el("div", {className: "opt"}, el("input", {type: "checkbox", id, checked: on, onchange: e => toggle(o.id, e.target.checked)}),
+        el("div", {}, el("label", {htmlFor: id, textContent: o.id.replace(":", " ")}), el("p", {textContent: o[lang]})), value);
+}
+function drawOptions() {
+    const h = D.hw, count = t => D.options.filter(o => o.tab === t && o.id in D.state.on).length;
+    const extra = el("input", {type: "text", style: "flex:1", value: D.state.extra, onchange: e => { D.state.extra = e.target.value; change(); }, id: "extra"});
+    fill($("#main"),
+        el("div", {className: "dim", textContent: `${h.gpu} | ${Math.round(h.ram)} GB RAM`}),
+        el("div", {className: "row"},
+            btn(T("AUTO: best options for this Mac", "AUTO: mejores opciones para este Mac"), async () => { const r = await api("options.auto", {state: D.state}); D.state = r.state; notes = r; tab = "main"; draw(); change(); }, {className: "main"}),
+            btn(T("Restore Default", "Restaurar valores"), async () => { D.state = (await api("options.default")).state; D.values = {}; notes = null; draw(); change(); })),
+        notes ? el("div", {className: "card"}, el("ul", {className: "notes"}, ...notes.yes.map(t => el("li", {className: "ok", textContent: "✔ " + t})), ...notes.no.map(t => el("li", {className: "dim", textContent: "– " + t})))) : null,
+        el("div", {className: "row", role: "tablist"}, ...TABS.filter(t => D.options.some(o => o.tab === t[0])).map(([t, en, es]) =>
+            btn(T(en, es) + (count(t) ? ` (${count(t)})` : ""), () => { tab = t; draw(); }, {role: "tab", "aria-selected": String(t === tab)}))),
+        el("div", {className: "card"}, ...D.options.filter(o => o.tab === tab).map(optionRow)),
+        el("div", {className: "row"}, el("label", {htmlFor: "extra", textContent: T("Other options:", "Otras opciones:")}), extra));
+}
+async function refreshOptions() {
+    const n = ++seq, r = await api("options.preview", {state: D.state});
+    if (n !== seq) return;
+    $("#preview").textContent = "./run_comfyui.sh → " + r.line + (r.error ? "\n⚠ " + r.error : "");
+    $("#preview").className = r.error ? "bad" : "";
+}
+
+// ---------------------------------------------------------------- model folders
+function addSection(name, rows) {
+    let n = name, i = 2;
+    while (D.sections.some(s => s.name === n)) n = name + "_" + i++;
+    D.sections.push({name: n, base_path: "", is_default: false, rows: structuredClone(rows)});
+    current = D.sections.length - 1; draw(); change();
+}
+function drawPaths() {
+    const s = D.sections[current], main = $("#main");
+    const kids = [el("p", {className: "dim", textContent: T("Each block is a folder (another ComfyUI, Forge, A1111 or a central folder) whose models ComfyUI will also use.", "Cada bloque es una carpeta (otro ComfyUI, Forge, A1111 o una carpeta central) cuyos modelos también usará ComfyUI.")}),
+        el("div", {className: "dim", textContent: D.file}),
+        el("div", {className: "row"}, btn(T("+ Central folder / other ComfyUI", "+ Carpeta central / otro ComfyUI"), () => addSection("comfyui", D.templates.comfyui)),
+            btn("+ Forge Neo", () => addSection("forge_neo", D.templates.forge_neo)), btn("+ A1111 / Forge classic", () => addSection("a1111", D.templates.a1111)), btn(T("+ Empty block", "+ Bloque vacío"), () => addSection("models", {}))),
+        el("div", {className: "row", role: "tablist"}, ...D.sections.map((x, i) => btn(x.name || "?", () => { current = i; draw(); refresh(); }, {role: "tab", "aria-selected": String(i === current)})))];
+    if (s) {
+        const base = el("input", {type: "text", id: "base", value: s.base_path, onchange: e => { s.base_path = e.target.value.trim(); change(); }});
+        const keys = [...D.keys, ...Object.keys(s.rows).filter(k => !D.keys.some(x => x.key === k)).map(k => ({key: k, en: "", es: ""}))];
+        kids.push(el("div", {className: "card"},
+            el("div", {className: "head"}, el("label", {htmlFor: "name", textContent: T("Block name", "Nombre")}), el("input", {type: "text", id: "name", value: s.name, onchange: e => { s.name = e.target.value.trim(); draw(); change(); }}),
+                btn(T("Delete block", "Borrar bloque"), () => { D.sections.splice(current, 1); current = 0; draw(); change(); }),
+                el("label", {htmlFor: "base", textContent: "base_path"}), base, btn(T("Browse...", "Examinar..."), () => pick(s.base_path, p => { s.base_path = p; draw(); change(); })),
+                el("span"), el("label", {}, el("input", {type: "checkbox", checked: s.is_default, onchange: e => { s.is_default = e.target.checked; change(); }}), " " + T("is_default: list these folders first and use them for downloads", "is_default: mostrar estas carpetas primero y usarlas para las descargas"))),
+            el("div", {className: "scroll"}, el("table", {}, el("thead", {}, el("tr", {}, ...[T("Model type", "Tipo de modelo"), T("Folder(s), several separated by ;", "Carpeta(s), varias separadas por ;"), "", T("Exists", "Existe")].map(t => el("th", {textContent: t})))),
+                el("tbody", {}, ...keys.map(k => {
+                    const set = text => { const v = text.split(";").map(x => x.trim()).filter(Boolean); if (v.length) s.rows[k.key] = v; else delete s.rows[k.key]; draw(); change(); };
+                    const value = (s.rows[k.key] || []).join("; ");
+                    return el("tr", {}, el("td", {}, el("strong", {textContent: k.key}), el("div", {className: "dim", textContent: k[lang]})), el("td", {style: "width:50%"}, el("input", {type: "text", value, "aria-label": k.key, onchange: e => set(e.target.value)})),
+                        el("td", {}, btn("...", () => pick(s.base_path, p => set(value ? value + "; " + p : p)), {"aria-label": T("Browse", "Examinar") + " " + k.key})), el("td", {id: "c_" + k.key}));
+                }))))));
+    }
+    main.replaceChildren(...kids); showChecks();
+}
+function showChecks() {
+    const c = checks[current]; if (!c || !D.sections[current]) return;
+    const base = $("#base"); if (base) base.className = c.base ? "" : "bad";
+    for (const [k, v] of Object.entries(c.rows)) {
+        const cell = document.getElementById("c_" + k), n = v.filter(Boolean).length; if (!cell) continue;
+        cell.textContent = n === v.length ? T("Yes", "Sí") : n ? `${n}/${v.length}` : T("No", "No"); cell.className = n === v.length ? "ok" : n ? "warn" : "bad";
+    }
+}
+async function refreshPaths() { const n = ++seq, r = await api("paths.check", {sections: D.sections}); if (n === seq) { checks = r.checks; showChecks(); } }
+
+// ---------------------------------------------------------------- common
+const draw = () => page === "options" ? drawOptions() : drawPaths();
+const refresh = () => (page === "options" ? refreshOptions() : refreshPaths()).catch(() => {});
+async function save() {
+    try { await api(page + ".save", page === "options" ? {state: D.state} : {sections: D.sections}); dirty = false; setStatus(T("Saved. Restart ComfyUI to apply it.", "Guardado. Reinicia ComfyUI para aplicarlo."), "ok"); } catch {}
+}
+async function close_() {
+    if (dirty && !confirm(T("Close without saving?", "¿Cerrar sin guardar?"))) return;
+    dirty = false; await api("quit").catch(() => {});
+    $("#bar").replaceChildren(); $("#main").replaceChildren(el("p", {textContent: T("Editor closed. You can close this tab.", "Editor cerrado. Ya puedes cerrar esta pestaña.")}));
+}
+function frame() {
+    document.documentElement.lang = lang;
+    $("#title").textContent = page === "options" ? T("ComfyUI launch options", "Opciones de lanzamiento de ComfyUI") : T("ComfyUI model folders", "Carpetas de modelos de ComfyUI");
+    document.title = $("#title").textContent;
+    for (const b of document.querySelectorAll("[data-lang]")) { b.setAttribute("aria-pressed", String(b.dataset.lang === lang)); b.onclick = async () => { lang = b.dataset.lang; await api("lang", {lang}).catch(() => {}); status = ["", ""]; notes = null; frame(); draw(); refresh(); }; }
+    fill($("#bar"), el("pre", {id: "preview"}), el("div", {className: "row"}, el("span", {id: "status", role: "status", style: "flex:1", textContent: status[0], className: status[1]}),
+        page === "paths" ? btn(T("Preview YAML", "Ver YAML"), async () => { const box = $("#dialog"); try { const r = await api("paths.yaml", {sections: D.sections}); box.replaceChildren(el("pre", {textContent: r.text, style: "max-height:60vh"}), btn(T("Close", "Cerrar"), () => box.close())); box.showModal(); } catch {} }) : null,
+        btn(page === "options" ? "Save Config" : T("Save", "Guardar"), save, {className: "main"}), btn(T("Close", "Cerrar"), close_)));
+}
+addEventListener("beforeunload", e => { if (dirty) e.preventDefault(); });
+(async () => {
+    frame();
+    try { D = await api(page + ".load"); D.values = {}; draw(); refresh(); } catch (e) { $("#main").textContent = e.message; }
+})();
+</script>
+</body>
+</html>

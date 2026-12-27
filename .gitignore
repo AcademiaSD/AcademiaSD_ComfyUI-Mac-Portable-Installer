@@ -1,0 +1,14 @@
+/ComfyUI/
+/python_embeded*/
+/_old*/
+/run_comfyui.sh
+/ComfyUI.command
+/convert_log.txt
+/_tools/*
+!/_tools/*.py
+!/_tools/start.sh
+!/_tools/editor.html
+!/_tools/manager_button.js
+!/_tools/launch_options.txt
+__pycache__/
+.DS_Store
