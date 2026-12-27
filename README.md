@@ -49,6 +49,7 @@ To use ComfyUI from other devices on your network: `./run_comfyui.sh --listen`. 
 
 - The GPU is used through Metal (MPS). SageAttention, Triton and the custom nodes that require CUDA (NVIDIA) do not work on a Mac.
 - Functions that Metal does not have yet run on the CPU, more slowly, instead of failing.
+- **macOS 26:** on GitHub's virtual Macs with macOS 26, images generated with Metal come out wrong; with macOS 15 they are correct. We do not know yet whether real Macs are affected. If your images look like noise or wrong colours, compare with `./run_comfyui.sh --cpu` (slow, but correct in our tests) and tell us.
 
 ## Convert an old installation
 
@@ -112,6 +113,7 @@ Para usar ComfyUI desde otros dispositivos de tu red: `./run_comfyui.sh --listen
 
 - La GPU se usa mediante Metal (MPS). SageAttention, Triton y los nodos que exigen CUDA (NVIDIA) no funcionan en Mac.
 - Las funciones que Metal aún no tiene se ejecutan en la CPU, más despacio, en lugar de fallar.
+- **macOS 26:** en los Mac virtuales de GitHub con macOS 26, las imágenes generadas con Metal salen mal; con macOS 15 salen bien. Aún no sabemos si afecta a los Mac reales. Si tus imágenes parecen ruido o tienen colores extraños, compáralas con `./run_comfyui.sh --cpu` (lento, pero correcto en nuestras pruebas) y cuéntanoslo.
 
 ### Convertir una instalación antigua
 
