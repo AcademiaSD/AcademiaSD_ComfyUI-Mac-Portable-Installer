@@ -491,7 +491,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("page", choices=("options", "paths"))
-    parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--port", type=int, default=8766)
     parser.add_argument("--no-browser", action="store_true")
     a = parser.parse_args()
     App.lang = "es" if read(LANG_FILE).strip() == "es" else "en"

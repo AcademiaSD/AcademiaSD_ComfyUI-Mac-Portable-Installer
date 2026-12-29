@@ -1,6 +1,7 @@
 #!/bin/bash
 # Tests for GitHub Actions: test.sh install|convert|generate
 set -eu
+trap 'echo "::error::test.sh $1, line $LINENO"' ERR
 SRC="$(cd "$(dirname "$0")/.." && pwd)"; LOGS="$RUNNER_TEMP/logs"; DIR="$RUNNER_TEMP/AI test/Comfy portable"; PORT=8199
 mkdir -p "$LOGS" "$DIR"
 copy() { cp -R "$SRC"/*.sh "$SRC/_tools" "$1/"; }
@@ -19,6 +20,12 @@ sw_vers; sysctl -n machdep.cpu.brand_string hw.memsize; df -h "$RUNNER_TEMP" | t
 if [ "$1" = install ]; then
     copy "$DIR"; cd "$DIR"
     title install; bash 1_install.sh --yes
+    title "extra tools: a custom node, twice, a wrong URL and the menu"
+    bash 5_extra_tools.sh --yes --node-url https://github.com/AcademiaSD/comfyui_AcademiaSD
+    bash 5_extra_tools.sh --yes --lang es --node-url https://github.com/AcademiaSD/comfyui_AcademiaSD.git | tee "$LOGS/node.log"; grep -q "ya esta instalado" "$LOGS/node.log"
+    test -f ComfyUI/custom_nodes/comfyui_AcademiaSD/__init__.py
+    if bash 5_extra_tools.sh --yes --node-url https://github.com/a; then echo "IT SHOULD FAIL"; exit 1; fi
+    printf '3\n1\nx\n3\n0\n' | bash 5_extra_tools.sh --lang en | tee "$LOGS/menu.log"; grep -q "Eso no es la URL" "$LOGS/menu.log"
     title "start, buttons and a small workflow"; start start; client check; client image
     title "the conversion refuses while ComfyUI runs"
     if bash 4_convert_old_comfyui.sh --yes > "$LOGS/busy.log"; then echo "NOT DETECTED"; exit 1; fi; tail -1 "$LOGS/busy.log"; stop
@@ -35,7 +42,8 @@ if [ "$1" = install ]; then
     printf -- '--port\n%s\n' $PORT >> _tools/launch_args.txt; sed -i '' '/^--auto-launch$/d' _tools/launch_args.txt
     "$PWD/ComfyUI.command" > "$LOGS/command.log" 2>&1 & SERVER=$!
     for i in $(seq 60); do curl -sf http://127.0.0.1:$PORT/system_stats >/dev/null && break; sleep 1; done
-    client check; stop
+    client check
+    title "MCP for AI agents, by command and by URL"; bash 5_extra_tools.sh --yes --install-mcp; client mcp; stop
 elif [ "$1" = convert ]; then
     mkdir -p "$RUNNER_TEMP/tmp"; copy "$RUNNER_TEMP/tmp"; cp -R "$RUNNER_TEMP/tmp/." "$DIR/"; cd "$DIR"
     title "old installation: ZIP, venv with numpy 1.x, linked models"

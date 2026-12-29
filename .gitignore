@@ -2,6 +2,7 @@
 /python_embeded*/
 /_old*/
 /run_comfyui.sh
+/run_mcp_server.sh
 /ComfyUI.command
 /convert_log.txt
 /_tools/*

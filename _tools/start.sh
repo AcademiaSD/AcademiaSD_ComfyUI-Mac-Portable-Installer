@@ -43,4 +43,6 @@ if [ "$1" = edit ]; then
     shift
     exec "$py" -s "$TOOLS/editor.py" "$@"
 fi
-exec "$TOOLS/uv/uv" run --no-project --managed-python --python 3.13 python -s "$TOOLS/installer.py" "$@"
+script=installer.py
+if [ "$1" = extra ]; then script=extra.py; shift; fi
+exec "$TOOLS/uv/uv" run --no-project --managed-python --python 3.13 python -s "$TOOLS/$script" "$@"
